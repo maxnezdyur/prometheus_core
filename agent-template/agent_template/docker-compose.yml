@@ -54,6 +54,12 @@ services:
       DEEPLYNX_PROJECT_ID: ${DEEPLYNX_PROJECT_ID:-}
       DEEPLYNX_DATA_SOURCE_ID: ${DEEPLYNX_DATA_SOURCE_ID:-}
 
+      # ADK session store: the adk role and schema in the platform's admin-db.
+      # ADK_DB_PASSWORD must match the platform's value; it reaches the agent
+      # only inside this URL. Without a database, sessions stay in memory and
+      # cannot resume after a restart.
+      ADK_SESSION_DB_URL: ${ADK_SESSION_DB_URL:-postgresql+asyncpg://adk:${ADK_DB_PASSWORD}@admin-db:5432/admin}
+
       # LLM configuration. The profile maps the semantic flavors the agent asks
       # for in code onto concrete provider models. There is no default: use the
       # platform's profile (setup_agent.py copies it). Every profile reads its

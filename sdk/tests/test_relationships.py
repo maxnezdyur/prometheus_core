@@ -36,18 +36,29 @@ class Response:
         return self._payload
 
 
+# The project relationships that typed edges resolve their ``relationship_type`` through.
+PROJECT_RELATIONSHIPS = [{"id": 3, "name": "probe"}, {"id": 4, "name": "a"}, {"id": 5, "name": "b"}]
+
+
 class SyncClient:
     def __init__(self, payload):
-        self.config = SimpleNamespace(organization_id=1, project_id=2)
+        self.config = SimpleNamespace(
+            organization_id=1, project_id=2, base_url="https://deeplynx.test/api/v1"
+        )
         self.calls = []
         self._payload = payload
 
     def _get_data_source_id(self):
         return 7
 
-    def _request(self, method, path, **kwargs):
+    def _response(self, method, path, kwargs):
         self.calls.append((method, path, kwargs))
+        if path == f"/projects/{self.config.project_id}/relationships":
+            return Response(PROJECT_RELATIONSHIPS)
         return Response(self._payload)
+
+    def _request(self, method, path, **kwargs):
+        return self._response(method, path, kwargs)
 
 
 class AsyncClient(SyncClient):
@@ -55,8 +66,7 @@ class AsyncClient(SyncClient):
         return 7
 
     async def _request(self, method, path, **kwargs):
-        self.calls.append((method, path, kwargs))
-        return Response(self._payload)
+        return self._response(method, path, kwargs)
 
 
 def edge_payload(**overrides):

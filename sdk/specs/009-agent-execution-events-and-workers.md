@@ -32,6 +32,7 @@ Define the standard A2A task lifecycle for Prometheus agents, including paramete
 - REQ-009-22: Execution-item names MUST identify the invoked skill using its agent-card name when available, fall back to its nonblank skill ID when unresolved, use a natural agent-level execution name when no skill is supplied, remain within 499 characters, and MUST NOT contain the task ID. Task IDs remain in the description, properties, and `original_id` for correlation.
 - REQ-009-23: A resumed task (a request continuing an `INPUT_REQUIRED` task, so with the same task ID) MUST reuse that task's existing execution item instead of failing on the duplicate `original_id`. When item creation fails, the executor MUST look up the item with the same `original_id` and bind its ID; only when no such item exists MUST the creation failure propagate as REQ-009-20 describes.
 - REQ-009-24: Executor `execute(...)` MUST begin a new task's event stream with that task, and MUST NOT emit the stored task again when a request resumes an existing one. The stored task of a resumed request is still `INPUT_REQUIRED` with the form that was answered, and a blocking `SendMessage` returns at the first interrupted task, so re-emitting it would answer the user with the old form while the resumed work runs unseen.
+- REQ-009-25: `PrometheusAgentExecutor.cancel` MUST await `PrometheusAgent.on_cancel(context)` before it emits the final `canceled` status.
 
 ## Behavior
 - BEH-009-01: GIVEN a slow `_execute(...)` and a short heartbeat interval WHEN execution runs THEN at least one silent non-final heartbeat is emitted before the final completed event.
@@ -52,8 +53,9 @@ Define the standard A2A task lifecycle for Prometheus agents, including paramete
 - `PrometheusAgentExecutor.execute(context: RequestContext, event_queue: EventQueue) -> None`
 - `PrometheusAgentExecutor.cancel(context: RequestContext, event_queue: EventQueue) -> None`
 - `PrometheusAgentExecutor._execute(params: dict[str, Any], context: RequestContext, event_queue: EventQueue) -> dict[str, Any]`
-- `DelegatingPrometheusAgentExecutor(agent_name: str, execute_fn: Callable[..., Awaitable[dict[str, Any]]], execution_scope: Callable[..., AsyncContextManager[None]] | None = None)`
+- `DelegatingPrometheusAgentExecutor(agent_name: str, execute_fn: Callable[..., Awaitable[dict[str, Any]]], execution_scope: Callable[..., AsyncContextManager[None]] | None = None, cancel_fn: Callable[[RequestContext], Awaitable[None]] | None = None)`
 - `PrometheusAgent.execution_record_id -> int | None`
+- `async PrometheusAgent.on_cancel(context: RequestContext) -> None` (default no-op; `AdkPrometheusAgent` overrides it, spec 016)
 - `PrometheusAgent._execute(params: dict[str, Any], context: RequestContext, event_queue: EventQueue) -> dict[str, Any]`
 - `PrometheusAgent.send_status_update(context, event_queue, state: TaskState = TaskState.working, final: bool = False, message: str | None = None, metadata: dict | None = None) -> None`
 - `PrometheusAgent.declare_long_running(context, event_queue, *, estimate_seconds: float | None = None, message: str | None = None, metadata: dict | None = None) -> None`

@@ -583,12 +583,16 @@ class PrometheusAgentExecutor(AgentExecutor):
             event_queue: Queue for sending status updates
         """
         logger.info(f"Cancellation requested for {self.agent_name}")
+        await self._on_cancel(context)
         await emit_status_update(
             context=context,
             event_queue=event_queue,
             state=TaskState.TASK_STATE_CANCELED,
             final=True,
         )
+
+    async def _on_cancel(self, context: RequestContext) -> None:
+        """Stop the task's agent work before the ``canceled`` status; the bare executor has none."""
 
 
 class DelegatingPrometheusAgentExecutor(PrometheusAgentExecutor):
@@ -603,10 +607,12 @@ class DelegatingPrometheusAgentExecutor(PrometheusAgentExecutor):
             Awaitable[Dict[str, Any]],
         ],
         execution_scope: Optional[_ExecutionScope] = None,
+        cancel_fn: Optional[Callable[[RequestContext], Awaitable[None]]] = None,
     ):
         super().__init__(agent_name=agent_name)
         self._execute_fn = execute_fn
         self._execution_scope = execution_scope
+        self._cancel_fn = cancel_fn
 
     @asynccontextmanager
     async def _establish_request_scope(
@@ -629,6 +635,11 @@ class DelegatingPrometheusAgentExecutor(PrometheusAgentExecutor):
     ) -> Dict[str, Any]:
         """Delegate to the owning agent's `_execute` implementation."""
         return await self._execute_fn(params, context, event_queue)
+
+    async def _on_cancel(self, context: RequestContext) -> None:
+        """Delegate to the owning agent's `on_cancel` hook, when one is given."""
+        if self._cancel_fn is not None:
+            await self._cancel_fn(context)
 
 
 class PrometheusAgent:
@@ -1620,6 +1631,7 @@ class PrometheusAgent:
             agent_name=self.agent_name,
             execute_fn=self._execute,
             execution_scope=self._create_execution_record,
+            cancel_fn=self.on_cancel,
         )
 
     async def _execute(
@@ -1662,6 +1674,14 @@ class PrometheusAgent:
             "You must override _execute() in your agent subclass. "
             "This is where your agent's core logic should be implemented."
         )
+
+    async def on_cancel(self, context: RequestContext) -> None:
+        """Stop the work of the cancelled task before its ``canceled`` status is sent.
+
+        ``PrometheusAgentExecutor.cancel`` awaits this hook first. The default does nothing;
+        override it to signal a running ``_execute`` (``AdkPrometheusAgent`` sets the run's
+        abort event).
+        """
 
     # ------------------------------------------------------------------
     # Identity helpers (available to subclass _execute implementations)

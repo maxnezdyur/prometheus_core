@@ -39,6 +39,7 @@ warn_unused_configs = true
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-# The SDK ships no py.typed marker, and is not installed in this environment
-module = ["prometheus_api", "prometheus_api.*"]
+# The SDK ships no py.typed marker, and is not installed in this environment;
+# neither are the a2a-sdk and Google ADK that it brings in
+module = ["prometheus_api", "prometheus_api.*", "a2a.*", "google.adk.*", "google.genai"]
 ignore_missing_imports = true

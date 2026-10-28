@@ -1828,3 +1828,32 @@ class TestDeclareLongRunning:
         assert event.metadata["job_kind"] == "sim"
         assert "estimate_seconds" not in event.metadata
         assert event.status.message.parts[0].text == "custom"
+
+
+class TestOnCancel:
+    """Tests for the PrometheusAgent.on_cancel hook that cancel() awaits."""
+
+    def test_executor_cancel_calls_on_cancel_before_canceled_status(self):
+        """Covers REQ-009-25."""
+        log = []
+
+        class RecordingQueue:
+            async def enqueue_event(self, event):
+                log.append(("event", event))
+
+        class Agent(PrometheusAgent):
+            async def on_cancel(self, context):
+                log.append(("on_cancel", context))
+
+        context = MagicMock(spec=RequestContext)
+        context.task_id = "task-cancel"
+        context.context_id = "context-cancel"
+        agent = Agent(agent_name="Cancel Agent")
+
+        asyncio.run(agent.create_executor().cancel(context, RecordingQueue()))
+
+        assert [kind for kind, _ in log] == ["on_cancel", "event"]
+        assert log[0][1] is context
+        event = log[1][1]
+        assert isinstance(event, TaskStatusUpdateEvent)
+        assert event.status.state == TaskState.TASK_STATE_CANCELED

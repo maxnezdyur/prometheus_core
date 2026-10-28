@@ -80,6 +80,8 @@ Before `_execute`, the standard executor uses a just-in-time `deeplynx` credenti
 
 During `_execute`, `self.execution_record_id` provides the request-scoped item ID and returns `None` outside that invocation. The executor injects the verified identity into `params["user_id"]` only when the request does not already contain that parameter; execution-record identity metadata always uses the verified identity. Deployments require valid DeepLynx credentials and either `DEEPLYNX_DATA_SOURCE_ID` or a project default data source.
 
+`prometheus_api.adk` (spec 016) runs Google ADK inside an agent: `AdkPrometheusAgent` maps card skills to ADK nodes through `adk_agents`, and `build_runner()` reads `ADK_SESSION_DB_URL` for the ADK session store; when it is empty, sessions stay in memory with one warning and runs cannot resume. It runs as the verified user, not `params["user_id"]`, and on resume it answers a pending call from `params` (`confirmed`, or the call's name).
+
 Inside `_execute`, use the helpers rather than constructing A2A events manually:
 
 - `send_status_update(...)` — transient progress
